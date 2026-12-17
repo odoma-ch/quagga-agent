@@ -34,7 +34,7 @@ tokenizer = AutoTokenizer.from_pretrained("Qwen/Qwen3-8B", trust_remote_code=Tru
 
 import httpx
 from langchain_openai import ChatOpenAI
-from helpers.tool_helpers import _is_sparql_endpoint_up
+from helpers.tool_helpers import _is_sparql_endpoint_up, validation_enabled
 from helpers.message_format_helpers import _message_content_to_text, _pretty_sparql
 from agent_utils.provider_router import create_openai_client
 from agent_utils.agent_constants import (
@@ -548,7 +548,30 @@ def run_sparql_subagent_tool(
     if not endpoint or not selected_kg:
         return "No knowledge graph selected. Call scope_checker_tool first."
 
-    return _run_pipeline(endpoint, selected_kg, question, qa_pairs)
+    result = _run_pipeline(endpoint, selected_kg, question, qa_pairs)
+    if not validation_enabled(config) and isinstance(result, str):
+        result = _prettify_subagent_output(result)
+    return result
+
+
+def _prettify_subagent_output(text: str) -> str:
+    """Light cleanup used when validation is off: drop <think> blocks and
+    pretty-print fenced SPARQL queries, leaving the prose untouched."""
+    text = re.sub(
+        r"<think>.*?</think>", "", text, flags=re.IGNORECASE | re.DOTALL
+    ).strip()
+
+    def _fmt(match: re.Match) -> str:
+        query = match.group(1).strip()
+        try:
+            query = _pretty_sparql(query)
+        except Exception:
+            pass
+        return f"```sparql\n{query.strip()}\n```"
+
+    return re.sub(
+        r"```sparql\s*\n(.*?)\n?```", _fmt, text, flags=re.DOTALL | re.IGNORECASE
+    )
 
 
 class RunSPARQLToolInput(BaseModel):

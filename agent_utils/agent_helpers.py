@@ -84,7 +84,7 @@ def extract_question_answer_pairs(state, keep_last_n=5):
     return pairs[-keep_last_n:]
 
 
-def _build_agent_context(thread_id: str):
+def _build_agent_context(thread_id: str, validate_sparql: bool = True):
     """Build the shared context passed to graph.stream()."""
     session = runtime_state.get_or_create_session(thread_id)
     prefixes_str = session.shex_prefixes or ""
@@ -97,10 +97,13 @@ def _build_agent_context(thread_id: str):
         shex_prefixes=prefixes_str,
         chunk_titles=session.chunk_titles,
         retrieved_chunks=set(),
+        validate_sparql=validate_sparql,
     )
 
 
-async def _run_agent(messages: list[tuple[str, str]], thread_id: str) -> str:
+async def _run_agent(
+    messages: list[tuple[str, str]], thread_id: str, validate_sparql: bool = True
+) -> str:
     """Invoke the LangGraph agent and collect the full response including thinking."""
     set_current_thread_id(thread_id)
     await initialize_mcp_session()
@@ -109,7 +112,7 @@ async def _run_agent(messages: list[tuple[str, str]], thread_id: str) -> str:
         "configurable": {"thread_id": thread_id},
         "recursion_limit": MAX_AGENT_STEPS,
     }
-    context = _build_agent_context(thread_id)
+    context = _build_agent_context(thread_id, validate_sparql)
 
     # Only send the last user message; the checkpointer provides prior history.
     last_message = messages[-1:]
@@ -154,7 +157,9 @@ async def _run_agent(messages: list[tuple[str, str]], thread_id: str) -> str:
     return "\n".join(parts)
 
 
-async def _stream_agent(messages: list[tuple[str, str]], thread_id: str):
+async def _stream_agent(
+    messages: list[tuple[str, str]], thread_id: str, validate_sparql: bool = True
+):
     """Yield SSE chunks as tool steps + tokenized assistant output."""
     set_current_thread_id(thread_id)
     await initialize_mcp_session()
@@ -163,7 +168,7 @@ async def _stream_agent(messages: list[tuple[str, str]], thread_id: str):
         "configurable": {"thread_id": thread_id},
         "recursion_limit": MAX_AGENT_STEPS,
     }
-    context = _build_agent_context(thread_id)
+    context = _build_agent_context(thread_id, validate_sparql)
 
     # Only send the last user message; the checkpointer provides prior history.
     last_message = messages[-1:]

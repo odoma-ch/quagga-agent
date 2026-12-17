@@ -48,7 +48,7 @@ from helpers.message_format_helpers import (
 )
 from helpers.tool_helpers import _TOOL_DISPLAY_NAMES
 from agent_utils.agent_helpers import _run_agent, _stream_agent, _load_prompt
-from helpers.tool_helpers import _after_tool
+from helpers.tool_helpers import _after_tool, validation_enabled
 from agent_utils.mcp_client import (
     initialize_mcp_tools,
     get_mcp_server_url,
@@ -101,8 +101,11 @@ def sparql_chat(state: State, config: RunnableConfig):
         SystemMessage(content=_load_prompt("scope_checker_rules.txt")),
         SystemMessage(content=_load_prompt("shex_retriever_rules.txt")),
         SystemMessage(content=_load_prompt("shex_explanation.txt")),
-        SystemMessage(content=_load_prompt("validate_sparql_rules.txt")),
     ]
+    if validation_enabled(config):
+        added_system_messages.append(
+            SystemMessage(content=_load_prompt("validate_sparql_rules.txt"))
+        )
     inject_prefix_for_llm = bool(clean_prefixes)
 
     # Strip all system messages from state history (seeds + any stale prefix messages).
@@ -390,9 +393,14 @@ async def chat_completions(request: Request):
             content = _message_content_to_text(getattr(response, "content", ""))
             return JSONResponse(_make_chat_completion(content))
 
+        # Optional per-request switch; validation is on unless explicitly false.
+        validate_sparql = body.get("validate_sparql", True)
+        if not isinstance(validate_sparql, bool):
+            raise ValueError("validate_sparql must be a boolean")
+
         if stream:
             return StreamingResponse(
-                _stream_agent(messages, thread_id),
+                _stream_agent(messages, thread_id, validate_sparql),
                 media_type="text/event-stream",
                 headers={
                     "Cache-Control": "no-cache",
@@ -401,7 +409,7 @@ async def chat_completions(request: Request):
                 },
             )
 
-        content = await _run_agent(messages, thread_id)
+        content = await _run_agent(messages, thread_id, validate_sparql)
         return JSONResponse(_make_chat_completion(content))
     except Exception as exc:
         logger.exception("chat_completions failed")

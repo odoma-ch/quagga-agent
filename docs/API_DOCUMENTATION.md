@@ -58,6 +58,7 @@ Content-Type: application/json
 | `messages` | Array | Yes | Array of message objects |
 | `stream` | Boolean | No | Enable streaming response (default: false) |
 | `thread_id` | String | No | Conversation ID for context continuity |
+| `validate_sparql` | Boolean | No | Run the SPARQL validation step after the subagent (default: `true`). Set `false` to skip it; the agent then answers directly from the subagent output. |
 
 ### Message Object Format
 

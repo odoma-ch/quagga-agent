@@ -8,6 +8,7 @@ import requests
 
 from models import State
 from langgraph.graph import END
+from langchain_core.runnables import RunnableConfig
 
 _TOOL_DISPLAY_NAMES = {
     "run_sparql_subagent_tool": "Querying knowledge graph",
@@ -128,7 +129,16 @@ def _count_recent_mcp_calls(messages: list) -> int:
     return count
 
 
-def _after_tool(state: State):
+def validation_enabled(config) -> bool:
+    """Whether the SPARQL validation step is on for this request (default True)."""
+    try:
+        context = config["configurable"]["__pregel_runtime"].context
+        return bool(getattr(context, "validate_sparql", True))
+    except Exception:
+        return True
+
+
+def _after_tool(state: State, config: RunnableConfig):
     """Route after tool execution with enforced SPARQL validation flow."""
     last_message = state["messages"][-1]
     if (
@@ -146,6 +156,9 @@ def _after_tool(state: State):
             else str(last_message.content)
         )
         if content.strip() == _NO_KG_SELECTED_MESSAGE:
+            return "sparql_chat_agent"
+        if not validation_enabled(config):
+            # Validation disabled: let the agent present the subagent result itself.
             return "sparql_chat_agent"
         return "force_validate"
     if (

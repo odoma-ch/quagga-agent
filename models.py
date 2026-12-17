@@ -14,6 +14,8 @@ class ContextSchema:
     selected_kg: str = ""
     chunk_titles: list[str] = field(default_factory=list)
     retrieved_chunks: set = field(default_factory=set)
+    # Per-request switch (API param `validate_sparql`); False skips the validation step.
+    validate_sparql: bool = True
 
     def __getitem__(self, key):
         return getattr(self, key)
