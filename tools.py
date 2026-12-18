@@ -548,7 +548,13 @@ def run_sparql_subagent_tool(
     if not endpoint or not selected_kg:
         return "No knowledge graph selected. Call scope_checker_tool first."
 
-    result = _run_pipeline(endpoint, selected_kg, question, qa_pairs)
+    result = _run_pipeline(
+        endpoint,
+        selected_kg,
+        question,
+        qa_pairs,
+        verbose_progress=config.get("configurable", {}).get("verbose_progress", False),
+    )
     if not validation_enabled(config) and isinstance(result, str):
         result = _prettify_subagent_output(result)
     return result

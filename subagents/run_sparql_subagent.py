@@ -342,7 +342,12 @@ def _build_step_prompts(exploration_prompt: str) -> list[tuple[str, str]]:
 
 
 def run_pipeline(
-    endpoint: str, kg_name: str, question: str, parent_context=None
+    endpoint: str,
+    kg_name: str,
+    question: str,
+    parent_context=None,
+    *,
+    verbose_progress: bool = False,
 ) -> str:
     """Run the two-node pipeline: explore KG (with caching) then answer the user question."""
     from langgraph.errors import GraphRecursionError as _GRE
@@ -504,8 +509,11 @@ Do not include both tokens. Do not add quotes, punctuation, or any text after th
                                 query_text = _extract_query_from_tool_call(tool_call)
                                 print(f"[Tool Query]\n{query_text}\n")
                                 queries_made.append(query_text)
+                                progress = f"Executing SPARQL query {len(queries_made)}..."
                                 emit_progress(
-                                    f"Executing SPARQL query {len(queries_made)}..."
+                                    json.dumps({"message": progress, "query": query_text})
+                                    if verbose_progress
+                                    else progress
                                 )
                         elif isinstance(msg, ToolMessage):
                             print(f"[Tool Response]\n{msg.content}\n")

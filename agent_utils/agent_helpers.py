@@ -158,14 +158,21 @@ async def _run_agent(
 
 
 async def _stream_agent(
-    messages: list[tuple[str, str]], thread_id: str, validate_sparql: bool = True
+    messages: list[tuple[str, str]],
+    thread_id: str,
+    validate_sparql: bool = True,
+    *,
+    verbose_progress: bool = False,
 ):
     """Yield SSE chunks as tool steps + tokenized assistant output."""
     set_current_thread_id(thread_id)
     await initialize_mcp_session()
 
     config = {
-        "configurable": {"thread_id": thread_id},
+        "configurable": {
+            "thread_id": thread_id,
+            "verbose_progress": verbose_progress,
+        },
         "recursion_limit": MAX_AGENT_STEPS,
     }
     context = _build_agent_context(thread_id, validate_sparql)

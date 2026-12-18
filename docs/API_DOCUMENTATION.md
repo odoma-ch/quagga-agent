@@ -59,6 +59,7 @@ Content-Type: application/json
 | `stream` | Boolean | No | Enable streaming response (default: false) |
 | `thread_id` | String | No | Conversation ID for context continuity |
 | `validate_sparql` | Boolean | No | Run the SPARQL validation step after the subagent (default: `true`). Set `false` to skip it; the agent then answers directly from the subagent output. |
+| `verbose_progress` | Boolean | No | Include the SPARQL query in per-query progress updates when `stream` is `true` (default: `false`). Does not affect non-streaming responses. |
 
 ### Message Object Format
 
@@ -201,6 +202,8 @@ Progress chunks are emitted during long-running tool execution (e.g., while the 
   "x_progress": "Executing SPARQL query 3..."
 }
 ```
+
+With `"verbose_progress": true`, per-query updates still use `x_chunk_type: "progress"`, but `x_progress` is a JSON-encoded string with `message` and `query` fields, e.g. `"{\"message\":\"Executing SPARQL query 3...\",\"query\":\"SELECT * WHERE { ?s ?p ?o } LIMIT 1\"}"`. Other progress updates remain plain text.
 
 ---
 

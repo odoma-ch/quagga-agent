@@ -361,6 +361,14 @@ async def chat_completions(request: Request):
     try:
         messages = _extract_messages(body)
         stream = body.get("stream", False)
+        verbose_progress = body.get("verbose_progress", False)
+        if not isinstance(verbose_progress, bool):
+            return JSONResponse(
+                status_code=400,
+                content=_make_openai_error(
+                    "verbose_progress must be a boolean", "invalid_request_error"
+                ),
+            )
         last_message = messages[-1][1] if messages else ""
         internal_task = isinstance(last_message, str) and is_openwebui_internal(
             last_message
@@ -400,7 +408,12 @@ async def chat_completions(request: Request):
 
         if stream:
             return StreamingResponse(
-                _stream_agent(messages, thread_id, validate_sparql),
+                _stream_agent(
+                    messages,
+                    thread_id,
+                    validate_sparql,
+                    verbose_progress=verbose_progress,
+                ),
                 media_type="text/event-stream",
                 headers={
                     "Cache-Control": "no-cache",
